@@ -537,9 +537,12 @@ local function buildCurrentDataProjectionFixture(data)
 end
 
 -- The per-node faction rule, stated independently of the plugin.
-local function expectedShownAt(vendor, mapID, faction)
+local function expectedShownAt(vendor, mapID, coord, faction)
     local nodeFaction
-    if vendor.factionByMap then
+    if vendor.factionByPosition then
+        local positions = vendor.factionByPosition[mapID] or {}
+        nodeFaction = positions[coord]
+    elseif vendor.factionByMap then
         nodeFaction = vendor.factionByMap[mapID]
     else
         nodeFaction = vendor.faction
@@ -578,9 +581,9 @@ local function runCurrentDataProjectionCoverage()
         failures = failures and failures[faction.key] or {}
         for _, mapID in ipairs(mapIDs) do
             local eligible = false
-            for _, npcID in pairs(data.Nodes[mapID]) do
+            for coord, npcID in pairs(data.Nodes[mapID]) do
                 local vendor = data.Vendors[npcID]
-                if vendor and expectedShownAt(vendor, mapID, faction.value) then
+                if vendor and expectedShownAt(vendor, mapID, coord, faction.value) then
                     eligible = true
                     break
                 end
@@ -743,12 +746,14 @@ local function runFactionByMapGrouped()
     local data = {
         Nodes = {
             [2405] = { [10001000] = 1, [10002000] = 2, [10003000] = 3 },
-            [2599] = { [20001000] = 1, [20002000] = 2, [20003000] = 3 },
+            [2599] = { [20001000] = 1, [20002000] = 2, [20003000] = 3, [20004000] = 4, [20005000] = 4 },
         },
         Vendors = {
             [1] = { name = "Alliance entry on 2599 only", items = {}, factionByMap = { [2599] = "Alliance" } },
             [2] = { name = "Horde on 2405, Alliance on 2599", items = {}, factionByMap = { [2405] = "Horde", [2599] = "Alliance" } },
             [3] = { name = "Horde on both", items = {}, factionByMap = { [2405] = "Horde", [2599] = "Horde" } },
+            [4] = { name = "Both sides in Val", items = {},
+                factionByPosition = { [2599] = { [20004000] = "Alliance", [20005000] = "Horde" } } },
         },
     }
     local fixture = {
@@ -763,8 +768,9 @@ local function runFactionByMapGrouped()
     end
     local handler, _, _, _, setFaction = loadRuntime({}, "Alliance", nil, data, fixture, rectangles)
     local expected = {
-        { faction = "Alliance", count = 2, why = "vendor 1 (2599 entry only; 2405 node has no entry, shown to all) and vendor 2 (2599 node), not vendor 3" },
-        { faction = "Horde", count = 3, why = "vendor 1 (no Horde-restricted entry), vendor 2 (2405 node) and vendor 3, once each" },
+        { faction = "Alliance", count = 3 },
+        { faction = "Horde", count = 4 },
+        { faction = "Neutral", count = 1 },
     }
     for _, case in ipairs(expected) do
         setFaction(case.faction)
@@ -777,7 +783,7 @@ local function runFactionByMapGrouped()
             end
         end
         check(total == 1 and found, case.faction .. " grouped continent view must emit exactly one summary, for group 2405")
-        check(found.vendorCount == case.count, case.faction .. " grouped zone summary for 2405 expected " .. case.count .. " vendors (" .. case.why .. "; a nil entry shows to everyone, each node is tested against its own member map), got " .. tostring(found.vendorCount))
+        check(found.vendorCount == case.count, case.faction .. " grouped zone must count each eligible vendor once")
     end
 end
 
@@ -1031,6 +1037,78 @@ local function findCreatedFrame(createdFrames, name)
     for _, created in ipairs(createdFrames) do
         if created.name == name then return created end
     end
+end
+
+local function runFactionByPosition()
+    local data = {
+        Nodes = {
+            [101] = { [10001000] = 7, [10001001] = 7 },
+            [102] = { [20002000] = 8, [20002001] = 8 },
+            [103] = { [30003000] = 9, [30003001] = 9 },
+        },
+        Vendors = {
+            [7] = { name = "Faction-specific positions", items = {},
+                factionByPosition = { [101] = { [10001000] = "Alliance", [10001001] = "Horde" } } },
+            [8] = { name = "Restricted and unrestricted positions", items = {},
+                factionByPosition = { [102] = { [20002000] = "Alliance" } } },
+            [9] = { name = "Two unrestricted positions", items = {} },
+        },
+    }
+    local fixture = {
+        [800] = { mapID = 800, mapType = 1, name = "Fixture world" },
+        [900] = { mapID = 900, mapType = 2, parentMapID = 800, name = "Fixture continent" },
+        [101] = { mapID = 101, mapType = 3, parentMapID = 900, name = "Faction zone" },
+        [102] = { mapID = 102, mapType = 3, parentMapID = 900, name = "Mixed zone" },
+        [103] = { mapID = 103, mapType = 3, parentMapID = 900, name = "Unrestricted zone" },
+    }
+    local function rectangles(sourceMapID, targetMapID)
+        if targetMapID == 800 and sourceMapID == 900 then return 0.1, 0.3, 0.2, 0.4 end
+        if targetMapID == 900 then
+            if sourceMapID == 101 then return 0.1, 0.3, 0.2, 0.4 end
+            if sourceMapID == 102 then return 0.4, 0.6, 0.5, 0.7 end
+            if sourceMapID == 103 then return 0.7, 0.9, 0.2, 0.4 end
+        end
+    end
+    local handler, _, waypoint, _, setFaction, _, _, restore, _, _, _, _, _, createdFrames =
+        loadRuntime({}, "Alliance", nil, data, fixture, rectangles)
+    local cases = {
+        { faction = "Alliance", first = 10001000, bothMixed = true, total = 3 },
+        { faction = "Horde", first = 10001001, bothMixed = false, total = 3 },
+        { faction = "Neutral", bothMixed = false, total = 2 },
+    }
+    for _, case in ipairs(cases) do
+        setFaction(case.faction)
+        for _, minimap in ipairs({ false, true }) do
+            local opposing = collect(handler, 101, minimap)
+            check(case.first and countNodes(opposing) == 1 and opposing[case.first]
+                or not case.first and countNodes(opposing) == 0, case.faction .. " saw the wrong faction-specific position")
+            local mixed = collect(handler, 102, minimap)
+            check(mixed[20002001] and (mixed[20002000] ~= nil) == case.bothMixed,
+                case.faction .. " did not preserve the unrestricted position")
+            check(countNodes(collect(handler, 103, minimap)) == 2, case.faction .. " must see both unrestricted pins")
+        end
+        local continent = collect(handler, 900, false)
+        check(countNodes(continent) == case.total, case.faction .. " got the wrong number of zone summaries")
+        if case.first then checkSummaryAt(continent, 20003000, 101, 1) end
+        checkSummaryAt(continent, 50006000, 102, 1)
+        checkSummaryAt(continent, 80003000, 103, 1)
+        local world = collect(handler, 800, false)
+        local record = world[20003000] and world[20003000].record
+        check(countNodes(world) == 1 and record and record.kind == "continentSummary"
+            and record.vendorCount == case.total, case.faction .. " world summary must count each eligible vendor once")
+    end
+
+    setFaction("Alliance")
+    local pin = _G.CreateFrame("Button")
+    handler.OnEnter(pin, 101, 10001001)
+    handler.OnClick(pin, "LeftButton", false, 101, 10001001)
+    check(not findCreatedFrame(createdFrames, "HandyNotesHomesteadTooltip") and waypoint.set == 0,
+        "an ineligible position must not open a tooltip or set a waypoint")
+    handler.OnEnter(pin, 101, 10001000)
+    handler.OnClick(pin, "LeftButton", false, 101, 10001000)
+    local tooltip = findCreatedFrame(createdFrames, "HandyNotesHomesteadTooltip")
+    check(tooltip and tooltip.shown and waypoint.set == 1, "the eligible position must retain tooltip and waypoint behavior")
+    restore()
 end
 
 local function visibleFrameText(frame)
@@ -1526,15 +1604,31 @@ local function runVendorLocationLine()
         return items
     end
     local data = {
-        Nodes = { [101] = { [10001000] = 1, [20002000] = 2, [30003000] = 3, [40004000] = 4 } },
+        Nodes = {
+            [101] = { [10001000] = 1, [20002000] = 2, [30003000] = 3, [40004000] = 4,
+                [50005000] = 6, [50005001] = 6, [60006000] = 7, [60006001] = 7 },
+            [84] = { [10001000] = 5 },
+            [85] = { [20002000] = 5 },
+        },
         Vendors = {
             [1] = { name = "Vendor P", zone = "Old Zone", subzone = "Old Inn", areaID = 501, items = wares(2) },
             [2] = { name = "Vendor Q", zone = "Old Zone", subzone = "Old Inn", areaID = 501, items = wares(16) },
             [3] = { name = "Vendor R", zone = "Old Zone", subzone = "Old Inn", items = wares(2) },
             [4] = { name = "Vendor S", zone = "Old Zone", items = wares(2) },
+            [5] = { name = "Two-city vendor", zone = "Stormwind City", items = wares(2),
+                factionByMap = { [84] = "Alliance", [85] = "Horde" } },
+            [6] = { name = "Two shrines", zone = "Old Zone", items = { { id = 33 } },
+                factionByPosition = { [101] = { [50005000] = "Alliance", [50005001] = "Horde" } },
+                locationByPosition = { [101] = {
+                    [50005000] = { subzone = "Alliance Shrine", areaID = 501 },
+                    [50005001] = { subzone = "Horde Shrine" },
+                } } },
+            [7] = { name = "One known shrine", zone = "Old Zone", items = wares(16),
+                factionByPosition = { [101] = { [60006000] = "Alliance", [60006001] = "Horde" } },
+                locationByPosition = { [101] = { [60006000] = { subzone = "Alliance Shrine", areaID = 501 } } } },
         },
     }
-    local handler, _, _, _, _, _, _, restore, _, _, _, _, _, createdFrames =
+    local handler, _, _, _, setFaction, _, _, restore, _, setItemCached, _, _, _, createdFrames, _, _, callbacks =
         loadRuntime({}, "Alliance", nil, data)
     local areaNames = { [501] = "Neue Taverne" }
     local areaCalls = 0
@@ -1585,6 +1679,31 @@ local function runVendorLocationLine()
     handler.OnEnter(pin, 101, 40004000)
     check(plain.lines[2] == "Alpha", "a vendor without a subzone must show the map name, got " .. tostring(plain.lines[2]))
 
+    setItemCached(false)
+    handler.OnEnter(pin, 101, 50005000)
+    check(plain.lines[2] == "Neue Taverne, Alpha", "the first shrine must use its client area name")
+    local previousLoad = callbacks[33]
+    setFaction("Horde")
+    handler.OnEnter(pin, 101, 50005001)
+    check(plain.lines[2] == "Horde Shrine, Alpha", "switching positions must show the alternate shrine's label")
+    setItemCached(true)
+    previousLoad()
+    callbacks[33]()
+    check(plain.lines[2] == "Horde Shrine, Alpha", "item-load refresh must keep the current hovered shrine")
+
+    setFaction("Alliance")
+    areaNames[501] = ""
+    handler.OnEnter(pin, 101, 60006000)
+    check(interactive.lines[2] == "Alliance Shrine, Alpha", "an empty area name must fall back to that position's label")
+    setFaction("Horde")
+    handler.OnEnter(pin, 101, 60006001)
+    check(interactive.lines[2] == "Alpha", "a position with no shrine label must show only the map")
+    interactive.scripts.OnMouseWheel(interactive, -1)
+    check(interactive.scrollOffset == 1 and interactive.lines[2] == "Alpha",
+        "scrolling must retain the alternate position's map-only location")
+
+    setFaction("Alliance")
+    areaNames[501] = "Neue Taverne"
     handler.OnEnter(pin, 101, 20002000)
     interactive.scripts.OnMouseWheel(interactive, -1)
     check(interactive.scrollOffset == 1 and interactive.lines[2] == "Neue Taverne, Alpha",
@@ -1594,6 +1713,17 @@ local function runVendorLocationLine()
     handler.OnEnter(pin, 101, 20002000)
     check(interactive.lines[2] == "Old Inn, Alpha",
         "a client without the area API must fall back to the English subzone, got " .. tostring(interactive.lines[2]))
+
+    local cityNames = { [84] = "Hurlevent", [85] = "Orgrimmar" }
+    _G.C_Map.GetMapInfo = function(mapID)
+        if cityNames[mapID] then return { mapID = mapID, mapType = 3, name = cityNames[mapID] } end
+        return mapInfo(mapID)
+    end
+    handler.OnEnter(pin, 84, 10001000)
+    check(plain.lines[2] == "Hurlevent", "the shared vendor tooltip must use the Alliance pin's city name")
+    setFaction("Horde")
+    handler.OnEnter(pin, 85, 20002000)
+    check(plain.lines[2] == "Orgrimmar", "the shared vendor tooltip must use the Horde pin's city name")
 
     restore()
 end
@@ -2342,6 +2472,7 @@ local function run()
     runNestedProjectionRegression()
     runHBDProjectionFallback()
     runWorldProjectionRegression()
+    runFactionByPosition()
     runFactionByMap()
     runFactionByMapGrouped()
     runHomesteadGeographyRegression()

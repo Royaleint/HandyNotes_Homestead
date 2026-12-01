@@ -24,6 +24,10 @@ local function isPositiveInt(n)
     return type(n) == "number" and n > 0 and n == math.floor(n)
 end
 
+local function isNonEmptyString(value)
+    return type(value) == "string" and value ~= ""
+end
+
 -- 1. Header stamp: must name a real Homestead version. A missing or working-tree
 -- stamp is unverifiable. Match it only inside the header block so a later lookalike cannot count.
 do
@@ -44,7 +48,8 @@ end
 local ns = {}
 assert(loadfile(dataPath))("HandyNotes_Homestead", ns)
 
-local VENDOR_FIELDS = { name = true, zone = true, subzone = true, areaID = true, faction = true, factionByMap = true, items = true }
+local VENDOR_FIELDS = { name = true, zone = true, subzone = true, areaID = true, faction = true,
+    factionByMap = true, factionByPosition = true, locationByPosition = true, items = true }
 local ITEM_FIELDS = { id = true, price = true, currencies = true, items = true, otherCost = true,
     alternatives = true, costStatus = true }
 local COST_STATUSES = { unresolved = true, verified = true, qualified = true }
@@ -169,7 +174,88 @@ local function checkNodes(tableName, nodes, prefix, stats)
     return npcCounts, npcMaps
 end
 
-local function checkVendors(tableName, vendors, fields, npcMaps, prefix, stats, checkKind)
+local function checkPositionFactions(vendorLabel, vendor, npcID, maps, nodes)
+    local byPosition = vendor.factionByPosition
+    if byPosition == nil then return end
+    if vendor.faction ~= nil or vendor.factionByMap ~= nil then
+        fail("%s: factionByPosition cannot be combined with faction or factionByMap", vendorLabel)
+    end
+    if type(byPosition) ~= "table" or next(byPosition) == nil then
+        fail("%s: factionByPosition is not a non-empty table", vendorLabel)
+        return
+    end
+    for mapID, restrictions in pairs(byPosition) do
+        local mapLabel = string.format("%s: factionByPosition[%s]", vendorLabel, tostring(mapID))
+        local count = maps[mapID] or 0
+        if count < 2 then
+            fail("%s does not hold two nodes for this vendor", mapLabel)
+        end
+        if type(restrictions) ~= "table" or next(restrictions) == nil then
+            fail("%s is not a non-empty table", mapLabel)
+        else
+            local mapNodes = type(nodes) == "table" and nodes[mapID]
+            local restricted, firstFaction, differing = 0, nil, false
+            for coord, faction in pairs(restrictions) do
+                if type(mapNodes) ~= "table" or mapNodes[coord] ~= npcID then
+                    fail("%s[%s] is not a node for this vendor", mapLabel, tostring(coord))
+                end
+                if faction ~= "Alliance" and faction ~= "Horde" then
+                    fail("%s[%s] is %s, expected Alliance or Horde", mapLabel, tostring(coord), tostring(faction))
+                end
+                differing = differing or (firstFaction ~= nil and firstFaction ~= faction)
+                firstFaction = firstFaction or faction
+                restricted = restricted + 1
+            end
+            if count >= 2 and restricted == count and not differing then
+                fail("%s has matching factions for all nodes", mapLabel)
+            end
+        end
+    end
+end
+
+local function checkPositionLocations(vendorLabel, vendor, npcID, nodes)
+    local byPosition = vendor.locationByPosition
+    if byPosition == nil then return end
+    if type(byPosition) ~= "table" or next(byPosition) == nil then
+        fail("%s: locationByPosition is not a non-empty table", vendorLabel)
+        return
+    end
+    local factions = vendor.factionByPosition
+    for mapID, locations in pairs(byPosition) do
+        local mapLabel = string.format("%s: locationByPosition[%s]", vendorLabel, tostring(mapID))
+        if type(factions) ~= "table" or type(factions[mapID]) ~= "table" then
+            fail("%s does not match a factionByPosition map", mapLabel)
+        end
+        if type(locations) ~= "table" or next(locations) == nil then
+            fail("%s is not a non-empty table", mapLabel)
+        else
+            local mapNodes = type(nodes) == "table" and nodes[mapID]
+            for coord, location in pairs(locations) do
+                local coordLabel = string.format("%s[%s]", mapLabel, tostring(coord))
+                if type(mapNodes) ~= "table" or mapNodes[coord] ~= npcID then
+                    fail("%s is not a node for this vendor", coordLabel)
+                end
+                if type(location) ~= "table" then
+                    fail("%s is not a table", coordLabel)
+                else
+                    if not isNonEmptyString(location.subzone) then
+                        fail("%s.subzone is not a non-empty string", coordLabel)
+                    end
+                    if location.areaID ~= nil and not isPositiveInt(location.areaID) then
+                        fail("%s.areaID is not a positive integer", coordLabel)
+                    end
+                    for key in pairs(location) do
+                        if key ~= "subzone" and key ~= "areaID" then
+                            fail("%s has unknown key %s", coordLabel, tostring(key))
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function checkVendors(tableName, vendors, fields, npcMaps, nodes, prefix, stats, checkKind)
     if type(vendors) ~= "table" then
         fail("%s is not a table", tableName)
         return
@@ -213,6 +299,7 @@ local function checkVendors(tableName, vendors, fields, npcMaps, prefix, stats, 
             if vendor.faction ~= nil and vendor.faction ~= "Alliance" and vendor.faction ~= "Horde" then
                 fail("%s: faction is %s, expected Alliance or Horde", vendorLabel, tostring(vendor.faction))
             end
+            local maps = npcMaps[npcID] or {}
             if vendor.factionByMap ~= nil then
                 if vendor.faction ~= nil then
                     fail("%s: has both faction and factionByMap", vendorLabel)
@@ -220,7 +307,6 @@ local function checkVendors(tableName, vendors, fields, npcMaps, prefix, stats, 
                 if type(vendor.factionByMap) ~= "table" or next(vendor.factionByMap) == nil then
                     fail("%s: factionByMap is not a non-empty table", vendorLabel)
                 else
-                    local maps = npcMaps[npcID] or {}
                     for mapID, mapFaction in pairs(vendor.factionByMap) do
                         if not maps[mapID] then
                             fail("%s: factionByMap key %s is not a map holding this vendor's node", vendorLabel, tostring(mapID))
@@ -231,6 +317,8 @@ local function checkVendors(tableName, vendors, fields, npcMaps, prefix, stats, 
                     end
                 end
             end
+            checkPositionFactions(vendorLabel, vendor, npcID, maps, nodes)
+            checkPositionLocations(vendorLabel, vendor, npcID, nodes)
 
             if type(vendor.items) ~= "table" then
                 fail("%s: items is not a table", vendorLabel)
@@ -292,8 +380,8 @@ local function checkNodeRules(vendorsName, vendors, npcCounts, npcMaps, prefix)
             fail("%snode npcID %d has no matching %s entry", prefix, npcID, vendorsName)
         else
             for mapID, onMap in pairs(npcMaps[npcID]) do
-                if onMap > 1 then
-                    fail("%snpcID %d appears in %d nodes on map %d, expected at most 1", prefix, npcID, onMap, mapID)
+                if onMap > 2 then
+                    fail("%snpcID %d appears in %d nodes on map %s, expected at most 2", prefix, npcID, onMap, tostring(mapID))
                 end
             end
             local vendor = vendors[npcID]
@@ -312,7 +400,7 @@ end
 
 local stats = newStats()
 local nodeNpcCounts, nodeNpcMaps = checkNodes("ns.Nodes", ns.Nodes, "", stats)
-checkVendors("ns.Vendors", ns.Vendors, VENDOR_FIELDS, nodeNpcMaps, "", stats)
+checkVendors("ns.Vendors", ns.Vendors, VENDOR_FIELDS, nodeNpcMaps, ns.Nodes, "", stats)
 if type(ns.Nodes) == "table" then
     checkNodeRules("ns.Vendors", ns.Vendors, nodeNpcCounts, nodeNpcMaps, "")
 end
@@ -322,10 +410,6 @@ end
 local timedStats = newStats()
 local hasTimed = ns.TimedVendors ~= nil or ns.TimedNodes ~= nil
 local hasEndeavorRows = false
-
-local function isNonEmptyString(value)
-    return type(value) == "string" and value ~= ""
-end
 
 local function checkTimedKind(vendor, vendorLabel)
     if vendor.kind == "event" then
@@ -362,7 +446,7 @@ end
 
 if hasTimed then
     local timedNpcCounts, timedNpcMaps = checkNodes("ns.TimedNodes", ns.TimedNodes, "timed ", timedStats)
-    checkVendors("ns.TimedVendors", ns.TimedVendors, TIMED_VENDOR_FIELDS, timedNpcMaps, "timed ", timedStats, checkTimedKind)
+    checkVendors("ns.TimedVendors", ns.TimedVendors, TIMED_VENDOR_FIELDS, timedNpcMaps, ns.TimedNodes, "timed ", timedStats, checkTimedKind)
     if type(ns.TimedNodes) == "table" then
         checkNodeRules("ns.TimedVendors", ns.TimedVendors, timedNpcCounts, timedNpcMaps, "timed ")
     end

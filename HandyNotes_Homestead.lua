@@ -282,10 +282,12 @@ local function NudgeSummaryCoordinate(nodes, x, y)
     return packedX * 10000 + packedY
 end
 
--- factionByMap (a vendor with a node on two maps) holds each node's faction by map; nil shows to everyone, as with faction.
-local function VendorShownAt(vendor, mapID, faction)
+local function VendorShownAt(vendor, mapID, coord, faction)
     local nodeFaction
-    if vendor.factionByMap then
+    if vendor.factionByPosition then
+        local positions = vendor.factionByPosition[mapID]
+        nodeFaction = positions and positions[coord]
+    elseif vendor.factionByMap then
         nodeFaction = vendor.factionByMap[mapID]
     else
         nodeFaction = vendor.faction
@@ -356,9 +358,10 @@ local function GetProjectedNodes(viewMapID, faction, isWorld)
                     vendors = {}
                     continentVendors[continentMapID] = vendors
                 end
-                for _, npcID in next, ns.Nodes[zoneMapID] do
+                for coord, npcID in next, ns.Nodes[zoneMapID] do
                     local vendor = ns.Vendors[npcID]
-                    if vendor and HNH:IsProfessionVendorVisible(npcID) and VendorShownAt(vendor, zoneMapID, faction) and TimedVendorShown(vendor) then
+                    if vendor and HNH:IsProfessionVendorVisible(npcID)
+                        and VendorShownAt(vendor, zoneMapID, coord, faction) and TimedVendorShown(vendor) then
                         vendors[npcID] = true
                     end
                 end
@@ -403,9 +406,10 @@ local function GetProjectedNodes(viewMapID, faction, isWorld)
                 local vendors = {}
                 for _, zoneMapID in ipairs(group.members) do
                     groupedZoneIDs[zoneMapID] = true
-                    for _, npcID in next, ns.Nodes[zoneMapID] or {} do
+                    for coord, npcID in next, ns.Nodes[zoneMapID] or {} do
                         local vendor = ns.Vendors[npcID]
-                        if vendor and HNH:IsProfessionVendorVisible(npcID) and VendorShownAt(vendor, zoneMapID, faction) and TimedVendorShown(vendor) then
+                        if vendor and HNH:IsProfessionVendorVisible(npcID)
+                            and VendorShownAt(vendor, zoneMapID, coord, faction) and TimedVendorShown(vendor) then
                             vendors[npcID] = true
                         end
                     end
@@ -439,9 +443,10 @@ local function GetProjectedNodes(viewMapID, faction, isWorld)
         for _, zoneMapID in ipairs(zoneMapIDs) do
             if not groupedZoneIDs[zoneMapID] then
             local vendors = {}
-            for _, npcID in next, ns.Nodes[zoneMapID] do
+            for coord, npcID in next, ns.Nodes[zoneMapID] do
                 local vendor = ns.Vendors[npcID]
-                if vendor and HNH:IsProfessionVendorVisible(npcID) and VendorShownAt(vendor, zoneMapID, faction) and TimedVendorShown(vendor) then
+                if vendor and HNH:IsProfessionVendorVisible(npcID)
+                    and VendorShownAt(vendor, zoneMapID, coord, faction) and TimedVendorShown(vendor) then
                     vendors[npcID] = true
                 end
             end
@@ -638,7 +643,11 @@ local function NodeAt(uiMapID, coord, faction)
         return nodes and nodes[coord] or nil
     end
     local nodes = ns.Nodes[uiMapID]
-    return nodes and nodes[coord] or nil
+    local npcID = nodes and nodes[coord]
+    local vendor = ns.Vendors[npcID]
+    if vendor and VendorShownAt(vendor, uiMapID, coord, faction) then
+        return npcID
+    end
 end
 
 do
@@ -652,8 +661,8 @@ do
                 return coord, nil, summaryIconpath, pathScale * db.profile.icon_scale, db.profile.icon_alpha
             end
             local vendor = ns.Vendors[node]
-            -- A nil faction for this node's map means it shows to everyone.
-            if vendor and HNH:IsProfessionVendorVisible(node) and VendorShownAt(vendor, nodeMapID, playerFaction) and TimedVendorShown(vendor) then
+            if vendor and HNH:IsProfessionVendorVisible(node)
+                and VendorShownAt(vendor, nodeMapID, coord, playerFaction) and TimedVendorShown(vendor) then
                 return coord, nil, iconpath, pathScale * db.profile.icon_scale, db.profile.icon_alpha
             end
             coord, node = next(nodes, coord)
@@ -851,9 +860,6 @@ local function RowMatchesTooltipSearch(item, itemName, texts, index)
     return bundle ~= nil and BundleMatchesTooltipSearch(bundle)
 end
 
--- vendor -> uiMapID of the pin being hovered; re-renders only receive the vendor.
-local vendorMapIDs = {}
-
 local function ClientName(s)
     if type(s) == "string" and s ~= "" then return s end
 end
@@ -865,13 +871,15 @@ local HOLIDAY_NAMES = {
     ["Lunar Festival"] = L["Lunar Festival"],
 }
 
-local function AddVendorHeader(tooltip, vendor)
+local function AddVendorHeader(tooltip, token)
+    local vendor = token.vendor
     tooltip:SetText(vendor.name)
-    local mapID = vendorMapIDs[vendor]
-    local mapInfo = mapID and C_Map.GetMapInfo(mapID)
+    local mapInfo = C_Map.GetMapInfo(token.mapID)
     local zone = ClientName(mapInfo and mapInfo.name) or vendor.zone
     -- GetAreaInfo can return nil or "" despite its documentation; keep ClientName.
-    local subzone = vendor.areaID and C_Map.GetAreaInfo and ClientName(C_Map.GetAreaInfo(vendor.areaID)) or vendor.subzone
+    local pinLocation = token.location
+    local subzone = pinLocation and (pinLocation.areaID and C_Map.GetAreaInfo
+        and ClientName(C_Map.GetAreaInfo(pinLocation.areaID)) or pinLocation.subzone)
     local location = (subzone and zone) and (subzone .. ", " .. zone) or subzone or zone
     if location then
         tooltip:AddLine(location, 0.7, 0.7, 0.7)
@@ -892,9 +900,10 @@ local function GetPlainTooltip()
     return plainTooltip
 end
 
-local function RenderPlainTooltip(tooltip, vendor)
+local function RenderPlainTooltip(tooltip, token)
+    local vendor = token.vendor
     tooltip:ClearLines()
-    AddVendorHeader(tooltip, vendor)
+    AddVendorHeader(tooltip, token)
 
     local pending = false
     if #vendor.items > 0 then
@@ -961,15 +970,15 @@ end
 -- index) for up to `limit` rows, with the plain tooltip's exact calls.
 -- `everyWare` ignores the search query (the width-measuring pass). Returns
 -- true if any drawn row's cost was incomplete (see FormatCostOptions).
-local function AddInteractiveLines(frame, vendor, first, limit, everyWare)
+local function AddInteractiveLines(frame, token, first, limit, everyWare)
     frame:ClearLines()
-    AddVendorHeader(frame, vendor)
+    AddVendorHeader(frame, token)
     frame:AddLine(" ")
     frame:AddLine(L["Items"] .. L[":"], 1, 0.82, 0)
     local matchIndex = 0
     local shown = 0
     local pending = false
-    for _, item in ipairs(vendor.items) do
+    for _, item in ipairs(token.vendor.items) do
         local itemName = C_Item.GetItemInfo(item.id)
         local costs, complete = FormatCostOptions(item)
         for i = 1, costs and #costs or 1 do
@@ -991,7 +1000,8 @@ local function AddInteractiveLines(frame, vendor, first, limit, everyWare)
     return pending
 end
 
-local function RenderInteractiveTooltip(vendor)
+local function RenderInteractiveTooltip(token)
+    local vendor = token.vendor
     local frame = interactiveTooltip
     local pending = false
     local matches = 0
@@ -1013,11 +1023,10 @@ local function RenderInteractiveTooltip(vendor)
     local scrollable = matches > MAX_VISIBLE_WARE_ROWS
     local rightPadding = scrollable and INTERACTIVE_RIGHT_PADDING or 0
 
-    -- Width is measured once per vendor from every ware (query ignored) and frozen, so
+    -- Width is measured for the hovered location from every ware (query ignored) and frozen, so
     -- scrolling or searching never resizes the tooltip under the cursor and closes it.
-    -- Re-measure only when another name resolves; never freeze a zero width.
-    if frame.measuredVendor ~= vendor or frame.measuredResolved ~= resolved then
-        if AddInteractiveLines(frame, vendor, 1, math.huge, true) then pending = true end
+    if frame.measuredVendor ~= vendor or frame.measuredLocation ~= token.location or frame.measuredResolved ~= resolved then
+        if AddInteractiveLines(frame, token, 1, math.huge, true) then pending = true end
         -- Reset the minimum before measuring or the previous vendor's width
         -- would floor this one's measurement.
         frame:SetMinimumWidth(INTERACTIVE_MIN_WIDTH)
@@ -1027,6 +1036,7 @@ local function RenderInteractiveTooltip(vendor)
         if width > 0 then
             frame.measuredWidth = math.max(INTERACTIVE_MIN_WIDTH, width)
             frame.measuredVendor = vendor
+            frame.measuredLocation = token.location
             frame.measuredResolved = resolved
         else
             frame.measuredWidth = INTERACTIVE_MIN_WIDTH
@@ -1034,7 +1044,7 @@ local function RenderInteractiveTooltip(vendor)
         end
     end
 
-    if AddInteractiveLines(frame, vendor, frame.scrollOffset + 1, MAX_VISIBLE_WARE_ROWS) then pending = true end
+    if AddInteractiveLines(frame, token, frame.scrollOffset + 1, MAX_VISIBLE_WARE_ROWS) then pending = true end
     frame:SetMinimumWidth(frame.measuredWidth)
     frame:SetPadding(rightPadding, INTERACTIVE_BOTTOM_PADDING)
     frame:Show()
@@ -1095,7 +1105,7 @@ local function SetInteractiveScrollOffset(offset)
     if offset == frame.scrollOffset then return end
     frame.scrollOffset = offset
     if currentHover and currentHover.kind == "interactive" then
-        RenderInteractiveTooltip(currentHover.vendor)
+        RenderInteractiveTooltip(currentHover)
     end
 end
 
@@ -1137,7 +1147,7 @@ local function EnsureInteractiveTooltip()
             if currentHover ~= token or not interactiveTooltip:IsShown() then return end
             tooltipSearchQuery = (self:GetText():match("^%s*(.-)%s*$") or ""):lower()
             interactiveTooltip.scrollOffset = 0
-            RenderInteractiveTooltip(token.vendor)
+            RenderInteractiveTooltip(token)
         end)
     end)
     tooltipSearchBox:SetScript("OnEscapePressed", function(self)
@@ -1185,7 +1195,7 @@ local function QueueTooltipRefresh(token, render)
     token.refreshQueued = true
     C_Timer.After(0, function()
         token.refreshQueued = false
-        if currentHover == token then render(token.vendor) end
+        if currentHover == token then render(token) end
     end)
 end
 
@@ -1197,7 +1207,7 @@ local function RequestItemLoad(itemID, token, render)
 end
 
 local function RefreshVendorItems(token, render)
-    if not render(token.vendor) then return end
+    if not render(token) then return end
     for _, item in ipairs(token.vendor.items) do
         if not C_Item.GetItemInfo(item.id) and C_Item.DoesItemExistByID(item.id) then
             RequestItemLoad(item.id, token, render)
@@ -1253,7 +1263,12 @@ function HNH:OnEnter(uiMapID, coord)
 
     local vendor = ns.Vendors[node]
     if not vendor or not HNH:IsProfessionVendorVisible(node) or not TimedVendorShown(vendor) then return end
-    vendorMapIDs[vendor] = uiMapID
+    local pinLocation = vendor
+    if vendor.factionByPosition then
+        local locations = vendor.locationByPosition and vendor.locationByPosition[uiMapID]
+        pinLocation = locations and locations[coord]
+    end
+    local token = { pin = self, vendor = vendor, mapID = uiMapID, location = pinLocation }
 
     if #vendor.items > LONG_WARES_THRESHOLD then
         if plainTooltip then plainTooltip:Hide() end
@@ -1261,7 +1276,8 @@ function HNH:OnEnter(uiMapID, coord)
         local frame = EnsureInteractiveTooltip()
         InstallPinHideHook(self)
         InstallMapHideHook()
-        currentHover = { kind = "interactive", pin = self, vendor = vendor }
+        token.kind = "interactive"
+        currentHover = token
         tooltipSearchQuery = ""
         suppressTooltipSearchChanged = true
         tooltipSearchBox:SetText("")
@@ -1285,9 +1301,9 @@ function HNH:OnEnter(uiMapID, coord)
         plain:SetOwner(self, self:GetCenter() > UIParent:GetCenter() and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
         InstallPinHideHook(self)
         InstallMapHideHook()
-        local token = { kind = "plain", pin = self, vendor = vendor }
+        token.kind = "plain"
         currentHover = token
-        RefreshVendorItems(token, function(v) return RenderPlainTooltip(plain, v) end)
+        RefreshVendorItems(token, function(hover) return RenderPlainTooltip(plain, hover) end)
     end
 end
 
@@ -1323,6 +1339,7 @@ end
 function HNH:OnClick(button, down, uiMapID, coord)
     if button ~= "LeftButton" or down then return end
     local node = NodeAt(uiMapID, coord, UnitFactionGroup("player"))
+    if not node then return end
     if type(node) == "table" and (node.kind == "zoneSummary" or node.kind == "continentSummary") then
         OpenSummaryMap(node)
         return

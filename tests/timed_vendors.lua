@@ -218,15 +218,15 @@ local function boot(opts)
         ctx.timers = {}
         for _, timer in ipairs(queued) do timer.callback() end
     end
-    -- npcIDs whose pin HandyNotes would draw on this zone map.
-    function ctx.shown(mapID)
-        local iter, nodes, state = ctx.handler:GetNodes2(mapID, false)
+    -- Pins HandyNotes would draw, keyed by NPC ID or by packed coordinate.
+    function ctx.shown(mapID, byCoord, minimap)
+        local iter, nodes, state = ctx.handler:GetNodes2(mapID, minimap)
         local found = {}
         local coord = state
         while true do
             coord = iter(nodes, coord)
             if not coord then return found end
-            found[nodes[coord]] = true
+            found[byCoord and coord or nodes[coord]] = true
         end
     end
     function ctx.setOption(arg, value)
@@ -286,6 +286,37 @@ do
     ctx.dayEvents = { holidayEvent("327") }
     ctx.fire("CALENDAR_UPDATE_EVENT_LIST")
     check(ctx.shown(80)[15864], "an event ID that arrives as a string still matches")
+end
+
+do
+    local mapID, npcID = 37, 273403
+    local allianceCoord, hordeCoord = 20002000, 20002001
+    local data = makeData()
+    data.TimedNodes[mapID][hordeCoord] = npcID
+    local vendor = data.TimedVendors[npcID]
+    vendor.faction = nil
+    vendor.factionByPosition = { [mapID] = { [allianceCoord] = "Alliance", [hordeCoord] = "Horde" } }
+    local ctx = boot({ data = data })
+    local function checkPins(visibleCoord)
+        for _, minimap in ipairs({ false, true }) do
+            local pins = ctx.shown(mapID, true, minimap)
+            check((pins[allianceCoord] == true) == (visibleCoord == allianceCoord)
+                and (pins[hordeCoord] == true) == (visibleCoord == hordeCoord),
+                ctx.faction .. " timed pins must follow the holiday and each position's faction")
+        end
+    end
+
+    checkPins(nil)
+    ctx.dayEvents = { holidayEvent(324) }
+    ctx.fire("CALENDAR_UPDATE_EVENT_LIST")
+    checkPins(allianceCoord)
+    ctx.faction = "Horde"
+    checkPins(hordeCoord)
+    check(ctx.hover(mapID, allianceCoord) == nil and hasLine(ctx.hover(mapID, hordeCoord), "Holiday: Hallow's End"),
+        "the active timed vendor only opens a tooltip at the player's faction position")
+    ctx.dayEvents = { holidayEvent(324, "END") }
+    ctx.fire("CALENDAR_UPDATE_EVENT_LIST")
+    checkPins(nil)
 end
 
 -- The calendar window is open (the player may be paging it): never move its view.

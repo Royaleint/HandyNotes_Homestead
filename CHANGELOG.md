@@ -14,6 +14,17 @@ ships an EMPTY changelog to CurseForge/Wago/GitHub on a green CI run.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-01
+
+### Changed
+
+- Updated vendor data from Homestead 2.20.0 for Retail 12.1.7.
+
+### Fixed
+
+- Jaluu the Generous now appears at the Shrine of Seven Stars for Alliance and the Shrine of Two Moons for Horde. His tooltip shows the shrine name at each pin.
+- Bobadormu, Kiatke and Churbro now show pins only in the city for your faction during their respective Timewalking events.
+
 ## [1.5.0] - 2026-11-26
 
 ### Added

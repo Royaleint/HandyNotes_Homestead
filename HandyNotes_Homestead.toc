@@ -1,6 +1,6 @@
 ## Interface: 120107
 ## Title: HandyNotes: Homestead
-## Notes: Housing decor vendor map pins with wares tooltips. Lightweight HandyNotes plugin powered by Homestead's verified vendor data.
+## Notes: Housing decor vendor map pins, with tooltips that list the decor vendors sell. Lightweight HandyNotes plugin powered by Homestead's verified vendor data.
 ## Author: Nubs
 ## Version: @project-version@
 ## RequiredDeps: HandyNotes

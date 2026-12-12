@@ -741,6 +741,60 @@ local function runFactionByMap()
     end
 end
 
+-- Badges count the vendors a character can use in each zone. A neutral vendor in two cities,
+-- with a label for each pin and no zone of its own, counts once in each city's badge and once in the world badge.
+local function runLabelledTwoMapSummary()
+    local data = {
+        Nodes = { [101] = { [10001000] = 1, [20002000] = 2, [30003000] = 3 }, [102] = { [10001000] = 3, [20002000] = 4 } },
+        Vendors = {
+            [1] = { name = "Horde seller", zone = "Horde map", faction = "Horde", items = {} },
+            [2] = { name = "Another Horde seller", zone = "Horde map", faction = "Horde", items = {} },
+            [3] = { name = "Neutral in two cities", items = {}, locationByPosition = {
+                [101] = { [30003000] = { subzone = "East Gate" } },
+                [102] = { [10001000] = { subzone = "West Gate", areaID = 77 } },
+            } },
+            [4] = { name = "Alliance seller", zone = "Alliance map", faction = "Alliance", items = {} },
+        },
+    }
+    local fixture = {
+        [800] = { mapID = 800, mapType = 1, name = "Fixture world" },
+        [900] = { mapID = 900, mapType = 2, parentMapID = 800, name = "Fixture continent" },
+        [101] = { mapID = 101, mapType = 3, parentMapID = 900, name = "Horde map" },
+        [102] = { mapID = 102, mapType = 3, parentMapID = 900, name = "Alliance map" },
+    }
+    local function rectangles(sourceMapID, targetMapID)
+        if sourceMapID == 101 and targetMapID == 900 then return 0.1, 0.3, 0.2, 0.4 end
+        if sourceMapID == 102 and targetMapID == 900 then return 0.5, 0.7, 0.6, 0.8 end
+        if sourceMapID == 900 and targetMapID == 800 then return 0.1, 0.3, 0.2, 0.4 end
+        return nil
+    end
+    local handler, _, _, _, setFaction = loadRuntime({}, "Alliance", nil, data, fixture, rectangles)
+    local function counts(mapID, kind, idField)
+        local found = {}
+        for _, node in pairs(collect(handler, mapID, false)) do
+            local record = node.record
+            if type(record) == "table" and record.kind == kind then
+                found[record[idField] or 0] = record.vendorCount
+            end
+        end
+        return found
+    end
+    for _, case in ipairs({
+        { faction = "Horde", zones = { [101] = 3, [102] = 1 }, world = 3 },
+        { faction = "Alliance", zones = { [101] = 1, [102] = 2 }, world = 2 },
+    }) do
+        setFaction(case.faction)
+        local zones = counts(900, "zoneSummary", "zoneMapID")
+        for zoneMapID, expected in pairs(case.zones) do
+            check(zones[zoneMapID] == expected, case.faction .. " badge for map " .. zoneMapID .. " must count " .. expected .. ", got " .. tostring(zones[zoneMapID]))
+        end
+        local world = counts(800, "continentSummary", "mapID")
+        local total = 0
+        for _, count in pairs(world) do total = total + count end
+        check(total == case.world, case.faction .. " world badge must count " .. case.world .. ", got " .. total)
+    end
+end
+
 -- The grouped continent loop must test each member node against its own map: group 2405 holds 2405 and 2599, so a group-level lookup would misread 2599's entry.
 local function runFactionByMapGrouped()
     local data = {
@@ -1607,8 +1661,9 @@ local function runVendorLocationLine()
         Nodes = {
             [101] = { [10001000] = 1, [20002000] = 2, [30003000] = 3, [40004000] = 4,
                 [50005000] = 6, [50005001] = 6, [60006000] = 7, [60006001] = 7 },
-            [84] = { [10001000] = 5 },
-            [85] = { [20002000] = 5 },
+            [84] = { [10001000] = 5, [30003000] = 8, [40004000] = 9 },
+            [85] = { [20002000] = 5, [30003000] = 8, [40004000] = 9 },
+            [86] = { [30003000] = 8, [40004000] = 9 },
         },
         Vendors = {
             [1] = { name = "Vendor P", zone = "Old Zone", subzone = "Old Inn", areaID = 501, items = wares(2) },
@@ -1626,6 +1681,16 @@ local function runVendorLocationLine()
             [7] = { name = "One known shrine", zone = "Old Zone", items = wares(16),
                 factionByPosition = { [101] = { [60006000] = "Alliance", [60006001] = "Horde" } },
                 locationByPosition = { [101] = { [60006000] = { subzone = "Alliance Shrine", areaID = 501 } } } },
+            [8] = { name = "Three cities", items = wares(2),
+                locationByPosition = {
+                    [84] = { [30003000] = { subzone = "Embassy", areaID = 502 } },
+                    [85] = { [30003000] = { subzone = "Gates" } },
+                } },
+            [9] = { name = "Three cities, many wares", items = wares(16),
+                locationByPosition = {
+                    [84] = { [40004000] = { subzone = "Embassy", areaID = 502 } },
+                    [85] = { [40004000] = { subzone = "Gates" } },
+                } },
         },
     }
     local handler, _, _, _, setFaction, _, _, restore, _, setItemCached, _, _, _, createdFrames, _, _, callbacks =
@@ -1724,6 +1789,62 @@ local function runVendorLocationLine()
     setFaction("Horde")
     handler.OnEnter(pin, 85, 20002000)
     check(plain.lines[2] == "Orgrimmar", "the shared vendor tooltip must use the Horde pin's city name")
+
+    -- A vendor in several cities labels the pin under the cursor. It has no shared zone,
+    -- and the city without a label shows its map name alone, never another pin's area.
+    cityNames[86] = "Darnassus"
+    areaNames[502] = "Botschaft"
+    _G.C_Map.GetAreaInfo = function(areaID) return areaNames[areaID] end
+    handler.OnEnter(pin, 84, 30003000)
+    check(plain.lines[2] == "Botschaft, Hurlevent", "the first city must show its client area name, got " .. tostring(plain.lines[2]))
+    handler.OnEnter(pin, 85, 30003000)
+    check(plain.lines[2] == "Gates, Orgrimmar", "the second city must show its English label, got " .. tostring(plain.lines[2]))
+    handler.OnEnter(pin, 86, 30003000)
+    check(plain.lines[2] == "Darnassus", "a city without a label must show its map name only, got " .. tostring(plain.lines[2]))
+    handler.OnEnter(pin, 84, 30003000)
+    check(plain.lines[2] == "Botschaft, Hurlevent", "returning to the first city must show its label again, got " .. tostring(plain.lines[2]))
+
+    handler.OnEnter(pin, 85, 40004000)
+    check(interactive.lines[2] == "Gates, Orgrimmar", "the interactive tooltip must label the hovered city, got " .. tostring(interactive.lines[2]))
+    interactive.scripts.OnMouseWheel(interactive, -1)
+    check(interactive.scrollOffset == 1 and interactive.lines[2] == "Gates, Orgrimmar",
+        "scrolling must keep the hovered city's label, got " .. tostring(interactive.lines[2]))
+    handler.OnEnter(pin, 86, 40004000)
+    interactive.scripts.OnMouseWheel(interactive, -1)
+    check(interactive.scrollOffset == 1 and interactive.lines[2] == "Darnassus",
+        "scrolling on a city without a label must keep its map name only, got " .. tostring(interactive.lines[2]))
+
+    setItemCached(false)
+    handler.OnEnter(pin, 84, 30003000)
+    local staleLoad = callbacks[1]
+    handler.OnEnter(pin, 86, 30003000)
+    local waiting = table.concat(plain.lines, "|")
+    check(plain.lines[2] == "Darnassus" and not waiting:find("Cached item", 1, true), "wares must still be loading, got " .. waiting)
+    setItemCached(true)
+    staleLoad()
+    check(table.concat(plain.lines, "|") == waiting, "a load for the city no longer hovered must not repaint, got " .. table.concat(plain.lines, "|"))
+    callbacks[1]()
+    check(plain.lines[2] == "Darnassus" and table.concat(plain.lines, "|"):find("Cached item1", 1, true),
+        "late item data must repaint the hovered city with its wares, got " .. table.concat(plain.lines, "|"))
+
+    -- With no map name from the client, a vendor in several cities has no zone to fall back on.
+    local namedMapInfo = _G.C_Map.GetMapInfo
+    for _, blank in ipairs({ false, "" }) do
+        _G.C_Map.GetMapInfo = function(mapID) return { mapID = mapID, mapType = 3, name = blank or nil } end
+        handler.OnEnter(pin, 84, 30003000)
+        check(plain.lines[2] == "Botschaft", "a labelled city without a map name must show the area alone, got " .. tostring(plain.lines[2]))
+        handler.OnEnter(pin, 85, 30003000)
+        check(plain.lines[2] == "Gates", "a labelled city without a map name must show the English label alone, got " .. tostring(plain.lines[2]))
+        handler.OnEnter(pin, 86, 30003000)
+        check(plain.lines[1] == "Three cities" and plain.lines[2] == " " and plain.lines[3] == "Items:",
+            "an unlabelled city without a map name must show no location line, got " .. tostring(plain.lines[2]))
+        -- A vendor in one place still falls back to its English zone.
+        handler.OnEnter(pin, 101, 30003000)
+        check(plain.lines[2] == "Old Inn, Old Zone", "a one-map vendor must fall back to its English zone, got " .. tostring(plain.lines[2]))
+        handler.OnEnter(pin, 101, 40004000)
+        check(plain.lines[2] == "Old Zone", "a one-map vendor without a subzone must fall back to its English zone, got " .. tostring(plain.lines[2]))
+    end
+    _G.C_Map.GetMapInfo = namedMapInfo
 
     restore()
 end
@@ -2474,6 +2595,7 @@ local function run()
     runWorldProjectionRegression()
     runFactionByPosition()
     runFactionByMap()
+    runLabelledTwoMapSummary()
     runFactionByMapGrouped()
     runHomesteadGeographyRegression()
     runSummaryCombatGuard()

@@ -1264,8 +1264,8 @@ function HNH:OnEnter(uiMapID, coord)
     local vendor = ns.Vendors[node]
     if not vendor or not HNH:IsProfessionVendorVisible(node) or not TimedVendorShown(vendor) then return end
     local pinLocation = vendor
-    if vendor.factionByPosition then
-        local locations = vendor.locationByPosition and vendor.locationByPosition[uiMapID]
+    if vendor.locationByPosition then
+        local locations = vendor.locationByPosition[uiMapID]
         pinLocation = locations and locations[coord]
     end
     local token = { pin = self, vendor = vendor, mapID = uiMapID, location = pinLocation }

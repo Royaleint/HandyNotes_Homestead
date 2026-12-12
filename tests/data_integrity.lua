@@ -213,19 +213,20 @@ local function checkPositionFactions(vendorLabel, vendor, npcID, maps, nodes)
     end
 end
 
-local function checkPositionLocations(vendorLabel, vendor, npcID, nodes)
+-- Labels belong to individual pins, so they exist only for a vendor with several
+-- of them, and every label sits on one of that vendor's own nodes.
+local function checkPositionLocations(vendorLabel, vendor, npcID, nodes, nodeCount)
     local byPosition = vendor.locationByPosition
     if byPosition == nil then return end
+    if nodeCount < 2 then
+        fail("%s: locationByPosition on a vendor with fewer than two nodes", vendorLabel)
+    end
     if type(byPosition) ~= "table" or next(byPosition) == nil then
         fail("%s: locationByPosition is not a non-empty table", vendorLabel)
         return
     end
-    local factions = vendor.factionByPosition
     for mapID, locations in pairs(byPosition) do
         local mapLabel = string.format("%s: locationByPosition[%s]", vendorLabel, tostring(mapID))
-        if type(factions) ~= "table" or type(factions[mapID]) ~= "table" then
-            fail("%s does not match a factionByPosition map", mapLabel)
-        end
         if type(locations) ~= "table" or next(locations) == nil then
             fail("%s is not a non-empty table", mapLabel)
         else
@@ -285,7 +286,18 @@ local function checkVendors(tableName, vendors, fields, npcMaps, nodes, prefix, 
             if vendor.subzone ~= nil and type(vendor.subzone) ~= "string" then
                 fail("%s: subzone is present but not a string", vendorLabel)
             end
-            if vendor.zone == nil or vendor.zone == "" then
+            local maps = npcMaps[npcID] or {}
+            local mapCount, nodeCount = 0, 0
+            for _, onMap in pairs(maps) do
+                mapCount = mapCount + 1
+                nodeCount = nodeCount + onMap
+            end
+            -- One zone name cannot describe pins on several maps.
+            if mapCount >= 2 then
+                if vendor.zone ~= nil then
+                    fail("%s: zone is shared by pins on %d maps; it would name only one of them", vendorLabel, mapCount)
+                end
+            elseif vendor.zone == nil or vendor.zone == "" then
                 fail("%s: zone is not a non-empty string", vendorLabel)
             end
             if vendor.areaID ~= nil then
@@ -299,7 +311,6 @@ local function checkVendors(tableName, vendors, fields, npcMaps, nodes, prefix, 
             if vendor.faction ~= nil and vendor.faction ~= "Alliance" and vendor.faction ~= "Horde" then
                 fail("%s: faction is %s, expected Alliance or Horde", vendorLabel, tostring(vendor.faction))
             end
-            local maps = npcMaps[npcID] or {}
             if vendor.factionByMap ~= nil then
                 if vendor.faction ~= nil then
                     fail("%s: has both faction and factionByMap", vendorLabel)
@@ -318,7 +329,7 @@ local function checkVendors(tableName, vendors, fields, npcMaps, nodes, prefix, 
                 end
             end
             checkPositionFactions(vendorLabel, vendor, npcID, maps, nodes)
-            checkPositionLocations(vendorLabel, vendor, npcID, nodes)
+            checkPositionLocations(vendorLabel, vendor, npcID, nodes, nodeCount)
 
             if type(vendor.items) ~= "table" then
                 fail("%s: items is not a table", vendorLabel)

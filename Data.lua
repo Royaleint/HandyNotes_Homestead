@@ -1,7 +1,7 @@
 --[[
     HandyNotes_Homestead - Data
     GENERATED from Homestead vendor data: do not hand-edit.
-    Source: Homestead v2.20.0
+    Source: Homestead v2.20.1
 ]]
 
 local _, ns = ...
@@ -59,6 +59,8 @@ ns.Nodes = {
     [84] = {
         [48586895] = 261231,
         [49608020] = 256071,
+        [56201340] = 50307,
+        [56217691] = 252312,
         [67607280] = 49877,
         [77906590] = 254603,
     },
@@ -66,6 +68,7 @@ ns.Nodes = {
         [38897206] = 254606,
         [48308110] = 261262,
         [50205840] = 50488,
+        [52808895] = 252312,
         [56949028] = 50304,
         [58605060] = 256119,
     },
@@ -131,8 +134,10 @@ ns.Nodes = {
         [47806650] = 87015,
         [48206550] = 79812,
         [48206650] = 87312,
-        [52005860] = 86776,
-        [52005861] = 86779,
+        [52005860] = 86683,
+        [52005861] = 86776,
+        [52005862] = 86778,
+        [52005863] = 86779,
         [59302490] = 86777,
     },
     [535] = {
@@ -152,7 +157,6 @@ ns.Nodes = {
     [582] = {
         [29601620] = 88126,
         [29601621] = 88220,
-        [31001500] = 87200,
         [33315034] = 85427,
         [38503140] = 78564,
     },
@@ -484,6 +488,9 @@ ns.Nodes = {
     [2599] = {
         [63542097] = 265581,
     },
+    [2600] = {
+        [48078312] = 265581,
+    },
 }
 
 ns.Vendors = {
@@ -518,7 +525,7 @@ ns.Vendors = {
         },
     },
     [2483] = {
-        name = "Jacquilina Dramet",
+        name = "Jaquilina Dramet",
         zone = "Northern Stranglethorn",
         subzone = "Nesingwary's Expedition",
         areaID = 100,
@@ -688,8 +695,8 @@ ns.Vendors = {
     },
     [50307] = {
         name = "Lord Candren",
-        zone = "Darnassus",
         faction = "Alliance",
+        locationByPosition = { [84] = { [56201340] = { subzone = "Stormwind Embassy", areaID = 9171 } } },
         items = {
             { id = 245518, price = 1500000 },
             { id = 245605, price = 3000000 },
@@ -773,7 +780,7 @@ ns.Vendors = {
         name = "Jaluu the Generous",
         zone = "Vale of Eternal Blossoms",
         factionByPosition = { [390] = { [63202210] = "Horde", [84206280] = "Alliance" } },
-        locationByPosition = { [390] = { [63202210] = { subzone = "Shrine of Two Moons" }, [84206280] = { subzone = "Shrine of Seven Stars", areaID = 6142 } } },
+        locationByPosition = { [390] = { [63202210] = { subzone = "Shrine of Two Moons", areaID = 6141 }, [84206280] = { subzone = "Shrine of Seven Stars", areaID = 6142 } } },
         items = {
             { id = 285166, price = 10000000 },
         },
@@ -981,6 +988,17 @@ ns.Vendors = {
             { id = 258747, price = 3500000, currencies = { { id = 823, amount = 300 } } },
         },
     },
+    [86683] = {
+        name = "Tai'tasi",
+        zone = "Frostwall",
+        faction = "Horde",
+        items = {
+            { id = 244321, currencies = { { id = 824, amount = 100 } } },
+            { id = 244322, currencies = { { id = 824, amount = 100 } } },
+            { id = 245444, currencies = { { id = 824, amount = 150 } } },
+            { id = 245445, currencies = { { id = 824, amount = 150 } } },
+        },
+    },
     [86776] = {
         name = "Ribchewer",
         zone = "Frostwall",
@@ -997,6 +1015,17 @@ ns.Vendors = {
         zone = "Frostwall",
         subzone = "Garrison",
         areaID = 7490,
+        faction = "Horde",
+        items = {
+            { id = 244321, currencies = { { id = 824, amount = 100 } } },
+            { id = 244322, currencies = { { id = 824, amount = 100 } } },
+            { id = 245444, currencies = { { id = 824, amount = 150 } } },
+            { id = 245445, currencies = { { id = 824, amount = 150 } } },
+        },
+    },
+    [86778] = {
+        name = "Pyxni Pennypocket",
+        zone = "Frostwall",
         faction = "Horde",
         items = {
             { id = 244321, currencies = { { id = 824, amount = 100 } } },
@@ -1025,17 +1054,6 @@ ns.Vendors = {
         items = {
             { id = 245431, price = 5000000, currencies = { { id = 823, amount = 350 } } },
             { id = 245433, price = 5000000, currencies = { { id = 823, amount = 350 } } },
-        },
-    },
-    [87200] = {
-        name = "Krixel Pinchwhistle",
-        zone = "Lunarfall",
-        faction = "Alliance",
-        items = {
-            { id = 244321, currencies = { { id = 824, amount = 100 } } },
-            { id = 244322, currencies = { { id = 824, amount = 100 } } },
-            { id = 245444, currencies = { { id = 824, amount = 150 } } },
-            { id = 245445, currencies = { { id = 824, amount = 150 } } },
         },
     },
     [87312] = {
@@ -2093,6 +2111,9 @@ ns.Vendors = {
             { id = 264267, currencies = { { id = 3316, amount = 500 } } },
             { id = 264268, currencies = { { id = 3316, amount = 250 } } },
             { id = 264269, currencies = { { id = 3316, amount = 250 } } },
+            { id = 263039, currencies = { { id = 3316, amount = 250 } } },
+            { id = 263195, currencies = { { id = 3316, amount = 250 } } },
+            { id = 263194, currencies = { { id = 3316, amount = 250 } } },
         },
     },
     [240465] = {
@@ -2201,6 +2222,9 @@ ns.Vendors = {
             { id = 265386, currencies = { { id = 3316, amount = 250 } } },
             { id = 267207, currencies = { { id = 3316, amount = 250 } } },
             { id = 272360, currencies = { { id = 3316, amount = 250 } } },
+            { id = 244349, currencies = { { id = 3316, amount = 150 } } },
+            { id = 264486, currencies = { { id = 3316, amount = 300 } } },
+            { id = 284357, currencies = { { id = 3316, amount = 600 } } },
         },
     },
     [242723] = {
@@ -2450,9 +2474,7 @@ ns.Vendors = {
     },
     [252312] = {
         name = "Second Chair Pawdo",
-        zone = "Dornogal",
-        subzone = "The Forgegrounds",
-        areaID = 15043,
+        locationByPosition = { [84] = { [56217691] = { subzone = "The Canals", areaID = 5390 } }, [85] = { [52808895] = { subzone = "Gates of Orgrimmar" } }, [2339] = { [52876801] = { subzone = "The Forgegrounds", areaID = 15043 } } },
         items = {
             { id = 245259, price = 500000 },
             { id = 245655, currencies = { { id = 2003, amount = 10 } } },
@@ -4430,9 +4452,7 @@ ns.Vendors = {
     },
     [265581] = {
         name = "Zuronar",
-        zone = "Val",
-        subzone = "Umbral Base Camp",
-        areaID = 16921,
+        locationByPosition = { [2599] = { [63542097] = { subzone = "Umbral Base Camp", areaID = 16921 } }, [2600] = { [48078312] = { subzone = "Umbral Base Camp", areaID = 17104 } } },
         items = {
             { id = 267211, currencies = { { id = 3316, amount = 150 } } },
             { id = 276316, currencies = { { id = 3316, amount = 250 } } },
@@ -4489,8 +4509,8 @@ ns.Vendors = {
     },
     [267870] = {
         name = "Unquestionably Griftah",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
+        locationByPosition = { [2352] = { [62497922] = { subzone = "Breakwater Bight", areaID = 16704 } } },
         items = {
             { id = 244344, currencies = { { id = 3363, amount = 10 } } },
             { id = 263875, currencies = { { id = 3363, amount = 10 } } },
@@ -4951,7 +4971,7 @@ ns.TimedNodes = {
         [52913753] = 265551,
         [53003820] = 248525,
         [53003821] = 250820,
-        [53003990] = 252605,
+        [53003822] = 252605,
         [53023809] = 249684,
         [53043805] = 257897,
         [53073806] = 260485,
@@ -4995,7 +5015,6 @@ ns.TimedVendors = {
     },
     [101759] = {
         name = "Kiatke",
-        zone = "Stormwind City",
         factionByMap = { [84] = "Alliance", [85] = "Horde" },
         kind = "event",
         event = "Cataclysm Timewalking",
@@ -5022,7 +5041,6 @@ ns.TimedVendors = {
     },
     [234555] = {
         name = "Bobadormu",
-        zone = "Stormwind City",
         factionByMap = { [84] = "Alliance", [85] = "Horde" },
         kind = "event",
         event = "Classic Timewalking",
@@ -5036,7 +5054,6 @@ ns.TimedVendors = {
     },
     [239840] = {
         name = "Churbro",
-        zone = "Boralus",
         factionByMap = { [1161] = "Alliance", [1165] = "Horde" },
         kind = "event",
         event = "Battle for Azeroth Timewalking",
@@ -5050,7 +5067,6 @@ ns.TimedVendors = {
     },
     [248525] = {
         name = "Pascal-K1N6",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Mechagnome",
@@ -5076,7 +5092,6 @@ ns.TimedVendors = {
     },
     [249684] = {
         name = "Brother Dovetail",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Grummle",
@@ -5100,7 +5115,6 @@ ns.TimedVendors = {
     },
     [250820] = {
         name = "Hordranin",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Dracthyr",
@@ -5121,7 +5135,6 @@ ns.TimedVendors = {
     },
     [252605] = {
         name = "Aeeshna",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "K'areshi",
@@ -5172,7 +5185,6 @@ ns.TimedVendors = {
     },
     [256202] = {
         name = "Hesta Forlath",
-        zone = "Founder's Point",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Blood Elf",
@@ -5190,7 +5202,6 @@ ns.TimedVendors = {
     },
     [257168] = {
         name = "Throska",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Tortollan",
@@ -5202,7 +5213,6 @@ ns.TimedVendors = {
     },
     [257897] = {
         name = "Harlowe Marl",
-        zone = "Founder's Point",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Niffen",
@@ -5224,7 +5234,6 @@ ns.TimedVendors = {
     },
     [260485] = {
         name = "Griftah",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Amani",
@@ -5248,7 +5257,6 @@ ns.TimedVendors = {
     },
     [263258] = {
         name = "Cousin Shortkaf",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Grummle",
@@ -5258,7 +5266,6 @@ ns.TimedVendors = {
     },
     [265551] = {
         name = "Roshai Lightstep",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Maruuk",
@@ -5282,7 +5289,6 @@ ns.TimedVendors = {
     },
     [268106] = {
         name = "Taifa",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Tortollan",
@@ -5306,7 +5312,6 @@ ns.TimedVendors = {
     },
     [271173] = {
         name = "Timicky",
-        zone = "Razorwind Shores",
         factionByMap = { [2351] = "Horde", [2352] = "Alliance" },
         kind = "endeavor",
         theme = "Kobold",

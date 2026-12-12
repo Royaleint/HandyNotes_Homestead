@@ -595,6 +595,21 @@ local function runCurrentDataProjectionCoverage()
         end
     end
 
+    -- The garrison trading posts: the badge each faction gets from the shipped pins and faction rules.
+    for _, case in ipairs({
+        { faction = "Horde", shown = 525, count = 10, hidden = 582 },
+        { faction = "Alliance", shown = 582, count = 4, hidden = 525 },
+    }) do
+        setFaction(case.faction)
+        local counts = {}
+        for _, node in pairs(collect(handler, 900, false)) do
+            local record = node.record
+            if type(record) == "table" and record.kind == "zoneSummary" then counts[record.zoneMapID] = record.vendorCount end
+        end
+        check(counts[case.shown] == case.count, case.faction .. " badge for map " .. case.shown .. " must count " .. case.count .. ", got " .. tostring(counts[case.shown]))
+        check(counts[case.hidden] == nil, case.faction .. " must get no badge for map " .. case.hidden)
+    end
+
     local _, rectangleOrder = rectangleStats()
     local visited = {}
     for _, mapID in ipairs(rectangleOrder) do

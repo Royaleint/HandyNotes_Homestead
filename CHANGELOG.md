@@ -14,6 +14,28 @@ ships an EMPTY changelog to CurseForge/Wago/GitHub on a green CI run.
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-13
+
+### Added
+
+- New pins for Tai'tasi and Pyxni Pennypocket in Frostwall, Second Chair Pawdo in Stormwind City and Orgrimmar, Lord Candren in Stormwind City, and Zuronar in Naigtal.
+- Naynar and Telemancer Astrandis each list three more decor items.
+
+### Changed
+
+- Updated vendor data from Homestead 2.20.1.
+- The plugin is now called "HandyNotes: Homestead" in the HandyNotes plugin list. Your settings are kept.
+- The Icon Scale and Opacity settings now explain what moving the slider does.
+
+### Fixed
+
+- Tooltips for several vendors with pins in more than one place now show the area name for the pin you hover.
+- Corrected the spelling of Jaquilina Dramet's name.
+
+### Removed
+
+- Removed Krixel Pinchwhistle's pin from Lunarfall.
+
 ## [1.5.1] - 2026-12-01
 
 ### Changed

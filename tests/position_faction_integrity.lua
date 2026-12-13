@@ -2,6 +2,7 @@
 
 local mapID, npcID = 9999, 99909999
 local first, second, orphan = 10001000, 10001001, 10001002
+local otherID, other = 99909998, 10001003
 local path = "fixture.lua"
 
 local function restrictions(both)
@@ -36,13 +37,61 @@ local cases = {
         addLocations(vendor)[first] = nil
         vendor.factionByPosition = restrictions(false)
     end },
-    { "position labels without split factions", 1, function(vendor)
+    { "position labels without split factions", 0, function(vendor)
         addLocations(vendor)
         vendor.factionByPosition = nil
-    end, "does not match a factionByPosition map" },
+    end },
     { "position labels on the wrong map", 1, function(vendor)
         vendor.locationByPosition = { [1] = addLocations(vendor) }
-    end, "does not match a factionByPosition map" },
+    end, "is not a node for this vendor" },
+    { "position labels with a shared subzone", 1, function(vendor)
+        addLocations(vendor)
+        vendor.subzone = "Shared Shrine"
+    end, "that subzone would show on every map" },
+    { "position labels with a shared area", 1, function(vendor)
+        addLocations(vendor)
+        vendor.areaID = 11
+    end, "that subzone would show on every map" },
+    { "label for a pin of another vendor", 1, function(vendor, data)
+        data.Nodes[mapID][other] = otherID
+        data.Vendors[otherID] = { name = "Other same-map vendor", zone = "Fixture", items = {} }
+        addLocations(vendor)[other] = { subzone = "Other Shrine" }
+    end, "is not a node for this vendor" },
+    { "labels on a two-map vendor", 0, function(_, data)
+        data.Vendors[267870].locationByPosition = { [2351] = { [10001000] = { subzone = "East Hall", areaID = 21 } } }
+    end },
+    { "labels on both pins of a two-map vendor", 0, function(_, data)
+        data.Vendors[267870].locationByPosition = {
+            [2351] = { [10001000] = { subzone = "East Hall" } },
+            [2352] = { [10001000] = { subzone = "West Hall", areaID = 22 } },
+        }
+    end },
+    { "label for a pin the two-map vendor lacks", 1, function(_, data)
+        data.Vendors[267870].locationByPosition = { [2351] = { [20002000] = { subzone = "East Hall" } } }
+    end, "is not a node for this vendor" },
+    { "label on a map the two-map vendor lacks", 1, function(_, data)
+        data.Vendors[267870].locationByPosition = { [2353] = { [10001000] = { subzone = "East Hall" } } }
+    end, "is not a node for this vendor" },
+    { "shared subzone on a two-map vendor", 1, function(_, data)
+        data.Vendors[267870].subzone = "East Hall"
+    end, "that subzone would show on every map" },
+    { "zone on a two-map vendor", 1, function(_, data)
+        data.Vendors[267870].zone = "Fixture"
+    end, "zone is shared by pins on 2 maps" },
+    { "zone on a labelled two-map vendor", 1, function(_, data)
+        data.Vendors[267870].zone = "Fixture"
+        data.Vendors[267870].locationByPosition = { [2351] = { [10001000] = { subzone = "East Hall" } } }
+    end, "zone is shared by pins on 2 maps" },
+    { "no zone on a same-map vendor", 1, function(vendor) vendor.zone = nil end, "zone is not a non-empty string" },
+    { "no zone on a labelled same-map vendor", 1, function(vendor)
+        addLocations(vendor)
+        vendor.zone = nil
+    end, "zone is not a non-empty string" },
+    { "labels on a one-node vendor", 1, function(_, data)
+        data.Nodes[mapID][other] = otherID
+        data.Vendors[otherID] = { name = "Lone vendor", zone = "Fixture", items = {},
+            locationByPosition = { [mapID] = { [other] = { subzone = "Lone Shrine" } } } }
+    end, "fewer than two nodes" },
     { "orphan position label", 1, function(vendor)
         addLocations(vendor)[orphan] = { subzone = "Orphan Shrine" }
     end, "is not a node for this vendor" },
@@ -71,12 +120,12 @@ local function runFixture(mutate)
             [mapID] = { [first] = npcID, [second] = npcID },
         },
         Vendors = {
-            [267870] = { name = "Legacy two-map vendor", zone = "Fixture", items = {},
+            [267870] = { name = "Legacy two-map vendor", items = {},
                 factionByMap = { [2351] = "Horde", [2352] = "Alliance" } },
             [npcID] = { name = "Same-map vendor", zone = "Fixture", items = {}, factionByPosition = restrictions(true) },
         },
     }
-    if mutate then mutate(data.Vendors[npcID]) end
+    if mutate then mutate(data.Vendors[npcID], data) end
     local output, exitSignal = {}, {}
     local env = setmetatable({
         arg = { path },

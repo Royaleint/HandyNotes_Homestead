@@ -710,12 +710,10 @@ local mapHideHookInstalled = false
 -- Currency and item lookups routinely return nil until the client has the data. Such a
 -- result is marked incomplete and never cached, so a later render can fill it in.
 -- Resolved strings are cached because the tooltip re-renders on every item load; uncached, large vendors go quadratic.
--- item.costCache: nil = not computed yet, false = free, table = resolved cost texts.
--- false is only ever a single legacy bundle with nothing to pay: an
--- alternatives set or an unresolved cost never caches as free.
+-- item.costCache: nil = not computed yet, false = no cost line, table = resolved cost texts.
+-- false covers an item with nothing to pay and one whose cost is not known.
 -- Grey, matching the location and "Items unknown" lines.
 local OTHER_COST_TEXT = "|cFFB3B3B3" .. L["(other cost)"] .. "|r"
-local COST_UNVERIFIED_TEXT = "|cFFB3B3B3" .. L["Cost unverified"] .. "|r"
 
 -- Calls visitor(bundle) for the item's primary bundle, then each alternative.
 local function ForEachCostBundle(item, visitor)
@@ -784,18 +782,18 @@ local function FormatCostOptions(item)
         return item.costCache, true
     end
 
-    -- A cost the shipped data marks unverified shows only that, whatever
-    -- payload it carries.
+    -- A cost the shipped data marks unresolved is left off, whatever payload
+    -- it carries.
     if item.costStatus == "unresolved" then
-        item.costCache = { COST_UNVERIFIED_TEXT }
-        return item.costCache, true
+        item.costCache = false
+        return nil, true
     end
 
     local cost, _, degraded = FormatBundle(item)
     local texts = cost and { cost } or nil
     if item.alternatives and #item.alternatives > 0 then
-        -- Each bundle is its own entry. An option with nothing to show cannot
-        -- be told apart from free, so the whole cost shows as unverified.
+        -- Each bundle is its own entry. If any option has nothing to show, the
+        -- list would be incomplete, so the whole cost is left off.
         local complete = cost ~= nil
         for _, bundle in ipairs(item.alternatives) do
             local text, _, bundleDegraded = FormatBundle(bundle)
@@ -806,7 +804,7 @@ local function FormatCostOptions(item)
                 complete = false
             end
         end
-        if not complete then texts = { COST_UNVERIFIED_TEXT } end
+        if not complete then texts = nil end
     end
 
     if degraded then
@@ -842,7 +840,7 @@ end
 
 -- Whether row `index` of an item's cost entries (as FormatCostOptions
 -- returned them) matches the search. The name matches every row; a component
--- matches only the row that shows it. An unverified cost shows no components,
+-- matches only the row that shows it. An unresolved cost shows no components,
 -- so none of them are searched either.
 local function RowMatchesTooltipSearch(item, itemName, texts, index)
     if tooltipSearchQuery == "" then return true end
@@ -1264,8 +1262,8 @@ function HNH:OnEnter(uiMapID, coord)
     local vendor = ns.Vendors[node]
     if not vendor or not HNH:IsProfessionVendorVisible(node) or not TimedVendorShown(vendor) then return end
     local pinLocation = vendor
-    if vendor.factionByPosition then
-        local locations = vendor.locationByPosition and vendor.locationByPosition[uiMapID]
+    if vendor.locationByPosition then
+        local locations = vendor.locationByPosition[uiMapID]
         pinLocation = locations and locations[coord]
     end
     local token = { pin = self, vendor = vendor, mapID = uiMapID, location = pinLocation }
@@ -1736,8 +1734,8 @@ end
 
 local options = {
     type = "group",
-    name = "Homestead",
-    desc = L["Housing decor vendor locations"],
+    name = "HandyNotes: Homestead",
+    desc = L["Housing decor vendor pins"],
     get = function(info) return db.profile[info.arg] end,
     set = function(info, value)
         db.profile[info.arg] = value
@@ -1764,7 +1762,7 @@ local options = {
         icon_scale = {
             type = "range",
             name = L["Icon Scale"],
-            desc = L["Size of the vendor pins."],
+            desc = L["Sets the size of the vendor pins. 1 is normal size."],
             min = 0.25, max = 2, step = 0.01,
             arg = "icon_scale",
             order = 1,
@@ -1772,22 +1770,22 @@ local options = {
         icon_alpha = {
             type = "range",
             name = L["Opacity"],
-            desc = L["Transparency of the vendor pins."],
+            desc = L["How solid the vendor pins look. Lower values make them more see-through."],
             min = 0.1, max = 1, step = 0.01,
             arg = "icon_alpha",
             order = 2,
         },
         show_holiday_vendors = {
             type = "toggle",
-            name = L["Holiday vendors"],
+            name = L["Holiday Vendors"],
             desc = L["Show holiday vendor pins only while their holiday is running."],
             arg = "show_holiday_vendors",
             order = 3,
         },
         show_endeavor_vendors = {
             type = "toggle",
-            name = L["Endeavor vendors"],
-            desc = L["Show endeavor vendor pins only while their endeavor is running in your neighborhood."],
+            name = L["Endeavor Vendors"],
+            desc = L["Show Endeavor vendor pins only while their Endeavor is running in your neighborhood."],
             arg = "show_endeavor_vendors",
             order = 4,
         },

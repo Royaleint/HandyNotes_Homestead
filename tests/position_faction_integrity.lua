@@ -114,6 +114,8 @@ local cases = {
 
 local function runFixture(mutate)
     local data = {
+        DecorIDs = {},
+        RoomIDs = {},
         Nodes = {
             [2351] = { [10001000] = 267870 },
             [2352] = { [10001000] = 267870 },

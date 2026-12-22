@@ -142,7 +142,7 @@ local function boot(opts)
                     icon_scale = 1, icon_alpha = 1,
                     show_holiday_vendors = opts.holiday ~= false,
                     show_endeavor_vendors = opts.endeavor ~= false,
-                } }
+                }, global = { ownedItems = {} } }
             end }
         elseif name == "HereBeDragons-2.0" then
             return {}

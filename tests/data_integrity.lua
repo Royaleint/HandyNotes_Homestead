@@ -556,6 +556,48 @@ do
     end
 end
 
+-- 9. Catalog ID tables, one entry per exported ware at most.
+do
+    local wares = {}
+    for _, vendors in ipairs({ ns.Vendors, ns.TimedVendors }) do
+        for _, vendor in pairs(type(vendors) == "table" and vendors or {}) do
+            local items = type(vendor) == "table" and vendor.items
+            for _, item in pairs(type(items) == "table" and items or {}) do
+                if type(item) == "table" and item.id then wares[item.id] = true end
+            end
+        end
+    end
+    for _, tableName in ipairs({ "DecorIDs", "RoomIDs" }) do
+        local ids = ns[tableName]
+        if type(ids) ~= "table" then
+            fail("ns.%s is missing or not a table", tableName)
+        else
+            local usedBy = {}
+            for itemID, catalogID in pairs(ids) do
+                if not isPositiveInt(itemID) then
+                    fail("ns.%s has a non-positive-integer item key (%s)", tableName, tostring(itemID))
+                elseif not wares[itemID] then
+                    fail("ns.%s[%d] is not an exported ware", tableName, itemID)
+                end
+                if not isPositiveInt(catalogID) then
+                    fail("ns.%s[%s] is not a positive integer (%s)", tableName, tostring(itemID), tostring(catalogID))
+                elseif usedBy[catalogID] then
+                    fail("ns.%s uses catalog ID %d twice", tableName, catalogID)
+                else
+                    usedBy[catalogID] = true
+                end
+            end
+        end
+    end
+    if type(ns.DecorIDs) == "table" and type(ns.RoomIDs) == "table" then
+        for itemID in pairs(ns.DecorIDs) do
+            if ns.RoomIDs[itemID] ~= nil then
+                fail("item %s is in both ns.DecorIDs and ns.RoomIDs", tostring(itemID))
+            end
+        end
+    end
+end
+
 print(string.format("Checked: %d vendors, %d maps (%d nodes), %d items.", stats.vendors, stats.maps, stats.nodes, stats.items))
 if hasTimed then
     print(string.format("Checked timed: %d vendors, %d maps (%d nodes), %d items.",

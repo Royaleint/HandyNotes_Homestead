@@ -1,7 +1,7 @@
 --[[
     HandyNotes_Homestead - Data
     GENERATED from Homestead vendor data: do not hand-edit.
-    Source: Homestead v2.20.1
+    Source: Homestead v2.20.2
 ]]
 
 local _, ns = ...

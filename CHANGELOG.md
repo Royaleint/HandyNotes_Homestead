@@ -14,6 +14,12 @@ ships an EMPTY changelog to CurseForge/Wago/GitHub on a green CI run.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-21
+
+### Added
+
+- The names of decor and room plans you've already collected now show in green in vendor tooltips.
+
 ## [1.5.2] - 2026-12-13
 
 ### Added

@@ -33,6 +33,11 @@ local defaults = {
         show_holiday_vendors = true,
         show_endeavor_vendors = true,
     },
+    global = {
+        -- itemID -> true for every ware ever read as owned. Only added to: a zero count can mean
+        -- the housing catalog has not loaded, so it never proves an item is gone.
+        ownedItems = {},
+    },
 }
 
 -------------------------------------------------------------------------------
@@ -898,6 +903,35 @@ local function GetPlainTooltip()
     return plainTooltip
 end
 
+local storageFrame
+local storageSearcher -- held so the search is not collected before the game answers it
+local storageAnswered = false
+
+local function ReadTotalOwned(entryType, recordID)
+    local info = C_HousingCatalog.GetCatalogEntryInfoByRecordID(entryType, recordID)
+    return info and info.totalNumStored + info.remainingRedeemable + info.totalNumPlaced or 0
+end
+
+local function IsWareOwned(itemID)
+    local ownedItems = db.global.ownedItems
+    if ownedItems[itemID] then return true end
+    if not storageAnswered then return false end
+    local decorID = ns.DecorIDs[itemID]
+    local recordID = decorID or ns.RoomIDs[itemID]
+    if not recordID then return false end
+    local entryType = decorID and Enum.HousingCatalogEntryType.Decor or Enum.HousingCatalogEntryType.Room
+    local ok, count = pcall(ReadTotalOwned, entryType, recordID)
+    if not ok or count <= 0 then return false end
+    ownedItems[itemID] = true
+    return true
+end
+
+-- Name colour of a ware: green when owned, else white.
+local function WareColor(itemID)
+    if IsWareOwned(itemID) then return 0, 1, 0 end
+    return 1, 1, 1
+end
+
 local function RenderPlainTooltip(tooltip, token)
     local vendor = token.vendor
     tooltip:ClearLines()
@@ -912,14 +946,15 @@ local function RenderPlainTooltip(tooltip, token)
             local itemName = C_Item.GetItemInfo(item.id)
             if not itemName then pending = true end
             local costs, complete = FormatCostOptions(item)
+            local r, g, b = WareColor(item.id)
             for i = 1, costs and #costs or 1 do
                 if RowMatchesTooltipSearch(item, itemName, costs, i) then
                     matches = matches + 1
                     if not complete then pending = true end
                     if costs then
-                        tooltip:AddDoubleLine(itemName or "...", costs[i], 1, 1, 1, 1, 1, 1)
+                        tooltip:AddDoubleLine(itemName or "...", costs[i], r, g, b, 1, 1, 1)
                     else
-                        tooltip:AddLine(itemName or "...", 1, 1, 1)
+                        tooltip:AddLine(itemName or "...", r, g, b)
                     end
                 end
             end
@@ -966,7 +1001,8 @@ end
 
 -- Emits the header plus the matching wares from `first` (1-based match
 -- index) for up to `limit` rows, with the plain tooltip's exact calls.
--- `everyWare` ignores the search query (the width-measuring pass). Returns
+-- `everyWare` ignores the search query (the width-measuring pass) and leaves every
+-- name white, so measuring reads no ownership. Returns
 -- true if any drawn row's cost was incomplete (see FormatCostOptions).
 local function AddInteractiveLines(frame, token, first, limit, everyWare)
     frame:ClearLines()
@@ -979,16 +1015,22 @@ local function AddInteractiveLines(frame, token, first, limit, everyWare)
     for _, item in ipairs(token.vendor.items) do
         local itemName = C_Item.GetItemInfo(item.id)
         local costs, complete = FormatCostOptions(item)
+        local r, g, b
         for i = 1, costs and #costs or 1 do
             if everyWare or RowMatchesTooltipSearch(item, itemName, costs, i) then
                 matchIndex = matchIndex + 1
                 if matchIndex >= first and shown < limit then
                     shown = shown + 1
                     if not complete then pending = true end
+                    if everyWare then
+                        r, g, b = 1, 1, 1
+                    elseif not r then
+                        r, g, b = WareColor(item.id)
+                    end
                     if costs then
-                        frame:AddDoubleLine(itemName or "...", costs[i], 1, 1, 1, 1, 1, 1)
+                        frame:AddDoubleLine(itemName or "...", costs[i], r, g, b, 1, 1, 1)
                     else
-                        frame:AddLine(itemName or "...", 1, 1, 1)
+                        frame:AddLine(itemName or "...", r, g, b)
                     end
                 end
             end
@@ -1204,7 +1246,25 @@ local function RequestItemLoad(itemID, token, render)
     end)
 end
 
+-- Item counts read 0 until the housing catalog loads, and it does not load by itself. An
+-- unfiltered search makes the game load it and send HOUSING_STORAGE_UPDATED. One attempt per session.
+local function RequestHousingStorage()
+    if storageFrame or not C_HousingCatalog or InCombatLockdown() then return end
+    storageFrame = CreateFrame("Frame")
+    storageFrame:SetScript("OnEvent", function()
+        storageAnswered = true
+        storageSearcher = nil
+        if currentHover then QueueTooltipRefresh(currentHover, currentHover.render) end
+    end)
+    storageFrame:RegisterEvent("HOUSING_STORAGE_UPDATED")
+    pcall(function()
+        storageSearcher = C_HousingCatalog.CreateCatalogSearcher()
+        storageSearcher:RunSearch()
+    end)
+end
+
 local function RefreshVendorItems(token, render)
+    token.render = render
     if not render(token) then return end
     for _, item in ipairs(token.vendor.items) do
         if not C_Item.GetItemInfo(item.id) and C_Item.DoesItemExistByID(item.id) then
@@ -1267,6 +1327,7 @@ function HNH:OnEnter(uiMapID, coord)
         pinLocation = locations and locations[coord]
     end
     local token = { pin = self, vendor = vendor, mapID = uiMapID, location = pinLocation }
+    RequestHousingStorage()
 
     if #vendor.items > LONG_WARES_THRESHOLD then
         if plainTooltip then plainTooltip:Hide() end

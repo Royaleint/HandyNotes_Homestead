@@ -37,6 +37,7 @@ read_globals = {
     "C_AddOns",
     "C_Calendar",
     "C_DateAndTime",
+    "C_HousingCatalog",
     "C_NeighborhoodInitiative",
     "CalendarFrame",
     "issecretvalue",

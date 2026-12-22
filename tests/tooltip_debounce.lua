@@ -71,7 +71,7 @@ _G.HandyNotes = {
 }
 _G.LibStub = function(name)
     if name == "AceDB-3.0" then
-        return { New = function() return { profile = {} } end }
+        return { New = function() return { profile = {}, global = { ownedItems = {} } } end }
     elseif name == "HereBeDragons-2.0" then
         return { TranslateZoneCoordinates = function() return nil, nil end }
     elseif name == "AceEvent-3.0" then

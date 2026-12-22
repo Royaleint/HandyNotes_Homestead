@@ -79,7 +79,7 @@ local function boot(opts)
             -- Holiday and endeavor tracking stay off so only the sign gate is exercised.
             return { New = function()
                 return { profile = { icon_scale = 1, icon_alpha = 1,
-                    show_holiday_vendors = false, show_endeavor_vendors = false } }
+                    show_holiday_vendors = false, show_endeavor_vendors = false }, global = { ownedItems = {} } }
             end }
         elseif name == "HereBeDragons-2.0" then
             return {}

@@ -456,7 +456,7 @@ local function loadRuntime(addons, faction, summaryAtlasAvailable, runtimeData, 
                 for key, value in pairs(defaults and defaults.profile or {}) do
                     if profile[key] == nil then profile[key] = value end
                 end
-                return { profile = profile }
+                return { profile = profile, global = { ownedItems = {} } }
             end }
         end
         if name == "HereBeDragons-2.0" then

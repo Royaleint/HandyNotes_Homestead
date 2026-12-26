@@ -1,0 +1,12 @@
+name: Lua checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lua:
+    uses: Royaleint/Foundry/.github/workflows/lua-checks.yml@b77bf45406e4dee7d49998df25db1cabcbcb04c0
+    with:
+      check-externals: true

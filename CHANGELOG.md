@@ -14,6 +14,16 @@ ships an EMPTY changelog to CurseForge/Wago/GitHub on a green CI run.
 
 ## [Unreleased]
 
+## [1.6.1] - 2027-01-01
+
+### Added
+
+- New pins for T.J. Jinglepocket in Ironforge and Max Copperpinch in Orgrimmar, shown during the Feast of Winter Veil.
+
+### Changed
+
+- Updated vendor data from Homestead 2.22.0.
+
 ## [1.6.0] - 2026-12-21
 
 ### Added

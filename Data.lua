@@ -1,7 +1,7 @@
 --[[
     HandyNotes_Homestead - Data
     GENERATED from Homestead vendor data: do not hand-edit.
-    Source: Homestead v2.21.0
+    Source: Homestead v2.22.0
 ]]
 
 local _, ns = ...
@@ -4927,7 +4927,11 @@ ns.TimedNodes = {
     },
     [85] = {
         [52004160] = 101759,
+        [52657761] = 277030,
         [52808300] = 234555,
+    },
+    [87] = {
+        [33546683] = 277026,
     },
     [111] = {
         [54603960] = 98685,
@@ -5470,6 +5474,77 @@ ns.TimedVendors = {
             { id = 282208, items = { { id = 33226, amount = 25 } } },
             { id = 282213, items = { { id = 33226, amount = 25 } } },
             { id = 282289, items = { { id = 33226, amount = 20 } } },
+        },
+    },
+    [277026] = {
+        name = "T.J. Jinglepocket",
+        zone = "Ironforge",
+        faction = "Alliance",
+        kind = "event",
+        event = "Feast of Winter Veil",
+        holidayIDs = { 141 },
+        items = {
+            { id = 265635, items = { { id = 264162, amount = 40 } } },
+            { id = 265636, price = 5000000 },
+            { id = 265637, items = { { id = 264162, amount = 40 } } },
+            { id = 287093, price = 1000000 },
+            { id = 287995, price = 1000000 },
+            { id = 287997, price = 2000000 },
+            { id = 288000, items = { { id = 264162, amount = 40 } } },
+            { id = 288003, price = 2000000 },
+            { id = 288005, price = 2000000 },
+            { id = 288007, items = { { id = 264162, amount = 10 } } },
+            { id = 288010, items = { { id = 264162, amount = 10 } } },
+            { id = 288012, items = { { id = 264162, amount = 10 } } },
+            { id = 288014, price = 2000000 },
+            { id = 288017, items = { { id = 264162, amount = 10 } } },
+            { id = 288019, price = 2000000 },
+            { id = 288042, items = { { id = 264162, amount = 20 } } },
+            { id = 288044, items = { { id = 264162, amount = 20 } } },
+            { id = 288046, items = { { id = 264162, amount = 10 } } },
+            { id = 288048, items = { { id = 264162, amount = 75 } } },
+            { id = 288050, items = { { id = 264162, amount = 20 } } },
+            { id = 288055, items = { { id = 264162, amount = 10 } } },
+            { id = 288057, items = { { id = 264162, amount = 10 } } },
+            { id = 288059, items = { { id = 264162, amount = 10 } } },
+            { id = 288063, items = { { id = 264162, amount = 10 } } },
+            { id = 288499, price = 1000000 },
+        },
+    },
+    [277030] = {
+        name = "Max Copperpinch",
+        zone = "Orgrimmar",
+        subzone = "Valley of Strength",
+        faction = "Horde",
+        kind = "event",
+        event = "Feast of Winter Veil",
+        holidayIDs = { 141 },
+        items = {
+            { id = 265635, items = { { id = 264162, amount = 40 } } },
+            { id = 265636, price = 5000000 },
+            { id = 265637, items = { { id = 264162, amount = 40 } } },
+            { id = 287093, price = 1000000 },
+            { id = 287995, price = 1000000 },
+            { id = 287997, price = 2000000 },
+            { id = 288000, items = { { id = 264162, amount = 40 } } },
+            { id = 288003, price = 2000000 },
+            { id = 288005, price = 2000000 },
+            { id = 288007, items = { { id = 264162, amount = 10 } } },
+            { id = 288010, items = { { id = 264162, amount = 10 } } },
+            { id = 288012, items = { { id = 264162, amount = 10 } } },
+            { id = 288014, price = 2000000 },
+            { id = 288017, items = { { id = 264162, amount = 10 } } },
+            { id = 288019, price = 2000000 },
+            { id = 288042, items = { { id = 264162, amount = 20 } } },
+            { id = 288044, items = { { id = 264162, amount = 20 } } },
+            { id = 288046, items = { { id = 264162, amount = 10 } } },
+            { id = 288048, items = { { id = 264162, amount = 75 } } },
+            { id = 288050, items = { { id = 264162, amount = 20 } } },
+            { id = 288055, items = { { id = 264162, amount = 10 } } },
+            { id = 288057, items = { { id = 264162, amount = 10 } } },
+            { id = 288059, items = { { id = 264162, amount = 10 } } },
+            { id = 288063, items = { { id = 264162, amount = 10 } } },
+            { id = 288499, price = 1000000 },
         },
     },
     [277592] = {
